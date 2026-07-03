@@ -1,0 +1,40 @@
+apiVersion: v1
+kind: ConfigMap
+metadata:
+  name: wagent-config
+  namespace: wagent
+data:
+  app.env: |
+    # API Keys
+
+    # JWT Authentication (for intermediate server)
+    JWT_EXPIRY_HOURS=1
+
+    # LLM Configuration
+    LLM_MODEL=gemini-3.1-flash-lite-preview
+    Google_Map_LLM=gemini-2.5-flash
+
+    # Server Settings
+    VECTOR_DB_SERVER_REQUIRED=False  #False
+    DATABASE_REQUIRED=False   #False
+
+    # Messeging Settings
+    DEBOUNCE_SECONDS=5 
+    CONVERSATION_HISTORY_TURNS=10
+
+    # POSTGRESQL DATABASE SETTINGS
+    PGHOST=localhost
+    PGPORT=5432
+    PGDATABASE=whatsapp_bot
+    PGUSER=postgres
+    PGPASSWORD=postgres
+    PGCUSTOMERTABLE=customers
+    PGCONVERSATIONTABLE=conversations
+
+    # QDRANT CONNECTION SETTINGS
+    QDRANT_URL=http://10.1.130.94:6333
+    QDRANT_API_KEY=
+    QDRANT_HOST=10.1.130.94
+    QDRANT_PORT=6333
+    QDRANT_PATH=data/qdrant_db
+    COLLECTION=whatsApp_DB

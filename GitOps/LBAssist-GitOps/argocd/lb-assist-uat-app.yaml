@@ -1,0 +1,23 @@
+apiVersion: argoproj.io/v1alpha1
+kind: Application
+metadata:
+  name: lb-assist-uat
+  namespace: argocd
+spec:
+  project: default
+
+  source:
+    repoURL: ssh://git@devops.lbfinance.com:22/Research%20and%20Inovation/AI-ML/_git/GitOps
+    targetRevision: main
+    path: GitOps/LBAssist-GitOps/envs/uat
+
+  destination:
+    server: https://kubernetes.default.svc
+    namespace: lb-assist
+
+  syncPolicy:
+    automated:
+      prune: true
+      selfHeal: true
+    syncOptions:
+      - CreateNamespace=true

@@ -1,0 +1,114 @@
+apiVersion: apps/v1
+kind: Deployment
+metadata:
+  name: lb-assist
+  namespace: lb-assist
+spec:
+  replicas: 2
+  progressDeadlineSeconds: 1800
+
+  strategy:
+    type: RollingUpdate
+    rollingUpdate:
+      maxSurge: 1
+      maxUnavailable: 0
+
+  selector:
+    matchLabels:
+      app: lb-assist
+
+  template:
+    metadata:
+      labels:
+        app: lb-assist
+    spec:
+      imagePullSecrets:
+        - name: pr
+
+      terminationGracePeriodSeconds: 30
+
+      # Create .env by merging ConfigMap + Secret
+      initContainers:
+        - name: build-env
+          image: harborpr.lbfinance.com/library/busybox:1.36
+          command:
+            - sh
+            - -c
+            - |
+              set -e
+              cat /inputs/app.env /inputs/secret.env > /work/.env
+              echo ".env file created"
+
+          volumeMounts:
+            - name: cm-env
+              mountPath: /inputs/app.env
+              subPath: app.env
+
+            - name: secret-env
+              mountPath: /inputs/secret.env
+              subPath: secret.env
+              readOnly: true
+
+            - name: merged-env
+              mountPath: /work
+
+      containers:
+        - name: lb-assist
+          image: harborpr.lbfinance.com/ai-ml/lb-assist:LB-Assist_release_20260205.1
+          imagePullPolicy: IfNotPresent
+
+          ports:
+            - containerPort: 8000
+
+          # mount generated .env file
+          volumeMounts:
+            - name: merged-env
+              mountPath: /app/.env
+              subPath: .env
+              readOnly: true
+
+          startupProbe:
+            httpGet:
+              path: /status
+              port: 8000
+            failureThreshold: 30
+            periodSeconds: 5
+            timeoutSeconds: 2
+
+          readinessProbe:
+            httpGet:
+              path: /status
+              port: 8000
+            initialDelaySeconds: 5
+            periodSeconds: 5
+            timeoutSeconds: 2
+            failureThreshold: 6
+
+          livenessProbe:
+            httpGet:
+              path: /status
+              port: 8000
+            initialDelaySeconds: 30
+            periodSeconds: 10
+            timeoutSeconds: 2
+            failureThreshold: 6
+
+          resources:
+            requests:
+              cpu: "250m"
+              memory: "512Mi"
+            limits:
+              cpu: "1000m"
+              memory: "2Gi"
+
+      volumes:
+        - name: cm-env
+          configMap:
+            name: lb-assist-config
+
+        - name: secret-env
+          secret:
+            secretName: lb-assist-dotenv-secret
+
+        - name: merged-env
+          emptyDir: {}

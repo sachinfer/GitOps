@@ -1,0 +1,114 @@
+apiVersion: apps/v1
+kind: Deployment
+metadata:
+  name: wagent-deployment
+  namespace: wagent
+spec:
+  replicas: 2
+  progressDeadlineSeconds: 1800
+
+  strategy:
+    type: RollingUpdate
+    rollingUpdate:
+      maxSurge: 1
+      maxUnavailable: 0
+
+  selector:
+    matchLabels:
+      app: wagent
+
+  template:
+    metadata:
+      labels:
+        app: wagent
+    spec:
+      imagePullSecrets:
+        - name: dr
+
+      terminationGracePeriodSeconds: 30
+
+      # Create .env by merging ConfigMap + Secret
+      initContainers:
+        - name: build-env
+          image: 10.2.150.22/library/busybox:1.36
+          command:
+            - sh
+            - -c
+            - |
+              set -e
+              cat /inputs/app.env /inputs/secret.env > /work/.env
+              echo ".env file created"
+
+          volumeMounts:
+            - name: cm-env
+              mountPath: /inputs/app.env
+              subPath: app.env
+
+            - name: secret-env
+              mountPath: /inputs/secret.env
+              subPath: secret.env
+              readOnly: true
+
+            - name: merged-env
+              mountPath: /work
+
+      containers:
+        - name: wagent
+          image: 10.2.150.22/ai-ml/whataspp-agent:WhatsApp_Agent_release_20260427.3
+          imagePullPolicy: IfNotPresent
+
+          ports:
+            - containerPort: 8000
+
+          # mount generated .env file
+          volumeMounts:
+            - name: merged-env
+              mountPath: /app/.env
+              subPath: .env
+              readOnly: true
+
+          startupProbe:
+            httpGet:
+              path: /
+              port: 8000
+            failureThreshold: 30
+            periodSeconds: 5
+            timeoutSeconds: 2
+
+          readinessProbe:
+            httpGet:
+              path: /
+              port: 8000
+            initialDelaySeconds: 5
+            periodSeconds: 5
+            timeoutSeconds: 2
+            failureThreshold: 6
+
+          livenessProbe:
+            httpGet:
+              path: /
+              port: 8000
+            initialDelaySeconds: 30
+            periodSeconds: 10
+            timeoutSeconds: 2
+            failureThreshold: 6
+
+          resources:
+            requests:
+              cpu: "250m"
+              memory: "512Mi"
+            limits:
+              cpu: "1000m"
+              memory: "2Gi"
+
+      volumes:
+        - name: cm-env
+          configMap:
+            name: wagent-config
+
+        - name: secret-env
+          secret:
+            secretName: wagent-dotenv-secret
+
+        - name: merged-env
+          emptyDir: {}
